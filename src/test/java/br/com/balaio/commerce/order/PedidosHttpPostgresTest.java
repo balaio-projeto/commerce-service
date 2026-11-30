@@ -104,6 +104,25 @@ class PedidosHttpPostgresTest {
     private final HttpClient http = HttpClient.newHttpClient();
 
     @Test
+    void observacaoEPresenteSaoGravadosELidosPorCompradorEArtesao() {
+        UUID comprador = UUID.randomUUID();
+        UUID artesao = UUID.randomUUID();
+        String slug = "pedido-presente-" + UUID.randomUUID();
+        when(catalogo.cotar(slug)).thenReturn(new CatalogoCliente.Cotacao(
+                slug, new BigDecimal("50.00"), "encomenda", "atelie", artesao));
+        var detalhes = br.com.balaio.commerce.order.domain.DetalhesCompra.normalizar(
+                "Gravar o nome Ana", true, "Feliz aniversário!", true);
+        UUID id = pedidos.checkout(new Checkout(List.of(new Item(slug, 1)), "padrao", "checkout_pro",
+                Map.of("cep", "52021030", "endereco", "Rua de teste", "cidade", "Recife", "estado", "PE"),
+                null, null, detalhes), comprador, slug);
+
+        assertThat(pedidos.consultar(id, comprador).pedido().detalhes()).isEqualTo(detalhes);
+        assertThat(pedidos.consultarArtesao(id, artesao).detalhes()).isEqualTo(detalhes);
+        assertThatThrownBy(() -> jdbc.update("UPDATE pedidos SET presente = false WHERE id = ?", id))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
     void rotasHttpValidamJwtPapelTitularidadeEstadoEEnvelope() throws Exception {
         UUID comprador = UUID.randomUUID();
         UUID artesao = UUID.randomUUID();
@@ -604,7 +623,7 @@ class PedidosHttpPostgresTest {
 
         // Endereço removido do perfil: a repetição com a mesma chave ainda devolve o pedido.
         when(enderecos.consultar(enderecoId, "token-comprador")).thenThrow(
-                new PedidoException(PedidoException.Tipo.ENDERECO_NAO_ENCONTRADO, "Endereço salvo não encontrado."));
+                new PedidoException(PedidoException.Tipo.ENDERECO_NAO_ENCONTRADO, "Não encontramos o endereço de entrega escolhido. Selecione outro ou cadastre um novo."));
         UUID removido = pedidos.checkoutSalvo(comando, comprador, chave, "token-comprador");
 
         assertThat(repetido).isEqualTo(pedido);
@@ -625,7 +644,7 @@ class PedidosHttpPostgresTest {
         UUID enderecoDeOutro = UUID.randomUUID();
         String slug = "intruso-" + UUID.randomUUID();
         when(enderecos.consultar(eq(enderecoDeOutro), anyString())).thenThrow(
-                new PedidoException(PedidoException.Tipo.ENDERECO_NAO_ENCONTRADO, "Endereço salvo não encontrado."));
+                new PedidoException(PedidoException.Tipo.ENDERECO_NAO_ENCONTRADO, "Não encontramos o endereço de entrega escolhido. Selecione outro ou cadastre um novo."));
         var comando = new Checkout(List.of(new Item(slug, 1)),
                 "padrao", "checkout_pro", Map.of(), enderecoDeOutro);
 

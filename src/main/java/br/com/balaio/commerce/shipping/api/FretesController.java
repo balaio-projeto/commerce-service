@@ -46,6 +46,6 @@ public class FretesController {
     }
 
     private FreteException itensInvalidos() {
-        return new FreteException(FreteException.Tipo.ITENS_INVALIDOS, "Informe os itens como slug:quantidade.");
+        return new FreteException(FreteException.Tipo.ITENS_INVALIDOS, "Não foi possível identificar as peças para calcular o frete. Atualize a página e tente novamente.");
     }
 }

@@ -302,7 +302,7 @@ class PedidoWorkflowPostgresTest {
                         "confirmacao_pendente", "confirmado", "producao");
         assertThatThrownBy(() -> pedidos.encerrar(id, comprador, "cancelado", "Cancelado pelo comprador."))
                 .isInstanceOf(PedidoException.class)
-                .hasMessageContaining("mediação");
+                .hasMessageContaining("Mediação");
         UUID decisao = UUID.randomUUID();
         pedidos.mediacao(id, decisao, "cancelar_reembolsar");
         assertThat(pedidos.consultar(id, comprador).pedido().estado()).isEqualTo("reembolso_pendente");

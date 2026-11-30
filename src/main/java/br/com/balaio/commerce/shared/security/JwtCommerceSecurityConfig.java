@@ -87,9 +87,9 @@ public class JwtCommerceSecurityConfig {
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> {})
                         .authenticationEntryPoint((request, response, error) -> erro(response, HttpStatus.UNAUTHORIZED,
-                                "NAO_AUTENTICADO", "Autenticação necessária.")))
+                                "NAO_AUTENTICADO", "Entre na sua conta para continuar.")))
                 .exceptionHandling(errors -> errors.accessDeniedHandler((request, response, error) -> erro(response,
-                        HttpStatus.FORBIDDEN, "SEM_PERMISSAO", "Operação não permitida.")))
+                        HttpStatus.FORBIDDEN, "SEM_PERMISSAO", "Sua conta não tem permissão para realizar esta ação.")))
                 .build();
     }
 

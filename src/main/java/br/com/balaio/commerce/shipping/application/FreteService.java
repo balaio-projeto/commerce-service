@@ -83,7 +83,7 @@ public class FreteService implements CotarFreteUseCase {
                 : provedor.cotar(cepOrigem(origem), destino, volumes);
         var opcao = candidatas.stream().filter(item -> item.id().equals(freteId))
                 .findFirst().orElseThrow(() -> new FreteException(FreteException.Tipo.OPCAO_INDISPONIVEL,
-                        "A opção de frete escolhida não está mais disponível; cote novamente."));
+                        "A opção de frete escolhida não está mais disponível. Calcule o frete novamente."));
         var snapshot = new LinkedHashMap<String, Object>();
         snapshot.put("id", opcao.id());
         snapshot.put("nome", opcao.nome());
@@ -105,7 +105,7 @@ public class FreteService implements CotarFreteUseCase {
         var ateliesDistintos = consultadas.stream().map(PecaFrete::artesao).filter(Objects::nonNull).distinct().toList();
         if (ateliesDistintos.size() > 1)
             throw new FreteException(FreteException.Tipo.ATELIES_DIFERENTES,
-                    "Cote o frete separadamente para as peças de cada ateliê.");
+                    "Calcule o frete separadamente para as peças de cada ateliê.");
         return ateliesDistintos.isEmpty() ? null : ateliesDistintos.getFirst();
     }
 
@@ -119,6 +119,6 @@ public class FreteService implements CotarFreteUseCase {
 
     private String cepNormalizado(String cep) {
         return Cep.normalizado(cep).orElseThrow(() -> new FreteException(FreteException.Tipo.CEP_INVALIDO,
-                "Informe um CEP válido com 8 dígitos."));
+                "Informe um CEP válido, com 8 dígitos."));
     }
 }

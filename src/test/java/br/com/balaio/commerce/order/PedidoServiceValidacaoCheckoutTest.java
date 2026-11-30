@@ -86,7 +86,7 @@ class PedidoServiceValidacaoCheckoutTest {
                     assertThat(erro.tipo()).isEqualTo(PedidoException.Tipo.REQUISICAO_INVALIDA);
                     assertThat(erro.codigo()).isEqualTo("REQUISICAO_INVALIDA");
                     assertThat(erro.getMessage())
-                            .isEqualTo("Confira os itens, endereço, frete e pagamento.");
+                            .isEqualTo("Confira as peças, o endereço, o frete e a forma de pagamento e tente novamente.");
                 });
     }
 

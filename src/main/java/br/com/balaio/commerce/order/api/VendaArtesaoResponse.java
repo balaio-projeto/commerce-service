@@ -26,11 +26,13 @@ public record VendaArtesaoResponse(@JsonUnwrapped PedidoResponse pedido, Comprad
     }
 
     public record PendenteResponse(UUID id, String pecaSlug, CompradorResponse comprador, String quando,
-            BigDecimal valor) {
+            BigDecimal valor, String observacao, boolean ehPresente, String mensagemPresente, boolean ocultarValores) {
         public static PendenteResponse de(PendenteComComprador item) {
             var pendente = item.pendente();
+            var detalhes = pendente.detalhes();
             return new PendenteResponse(pendente.id(), pendente.pecaSlug(), CompradorResponse.de(item.comprador()),
-                    pendente.criadoEm().format(DATA), pendente.valor());
+                    pendente.criadoEm().format(DATA), pendente.valor(), detalhes.observacao(), detalhes.presente(),
+                    detalhes.mensagemPresente(), detalhes.ocultarValores());
         }
     }
 }

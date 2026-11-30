@@ -4,7 +4,7 @@ public class PeriodoInvalido extends RuntimeException {
     public static final String CODIGO = "PERIODO_INVALIDO";
 
     public PeriodoInvalido() {
-        super("Use periodo=7d, 30d, 90d ou mes, ou informe de e ate (AAAA-MM-DD) com até 366 dias.");
+        super("Escolha um período de 7, 30 ou 90 dias, o mês atual ou um intervalo de datas de até 366 dias.");
     }
 
     public String codigo() {

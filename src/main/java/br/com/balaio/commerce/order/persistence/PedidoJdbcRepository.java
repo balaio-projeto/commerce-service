@@ -1,6 +1,8 @@
 package br.com.balaio.commerce.order.persistence;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +13,7 @@ import br.com.balaio.commerce.order.application.PedidoException;
 import br.com.balaio.commerce.order.application.port.in.PedidoParaPagamento.ItemCobranca;
 import br.com.balaio.commerce.order.application.port.out.PedidoFinanceiroRepository;
 import br.com.balaio.commerce.order.application.port.out.PedidoRepository;
+import br.com.balaio.commerce.order.domain.DetalhesCompra;
 import br.com.balaio.commerce.order.domain.FreteContratado;
 import br.com.balaio.commerce.order.domain.ItemPedido;
 import br.com.balaio.commerce.order.domain.Pedido;
@@ -23,6 +26,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class PedidoJdbcRepository implements PedidoRepository, PedidoFinanceiroRepository {
+    private static final String COLUNAS_DETALHES = "observacao, presente, mensagem_presente, ocultar_valores";
     private static final String PRAZO_CANCELAMENTO_EXPIRADO = "atualizado_em < now() - interval '14 minutes'";
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -44,14 +48,21 @@ public class PedidoJdbcRepository implements PedidoRepository, PedidoFinanceiroR
 
     private Optional<Pedido> buscar(UUID id, boolean bloquear) {
         String sql = "SELECT id, comprador_id, artesao_id, estado, encerramento, motivo, frete, total, criado_em, "
-                + "rastreio, transportadora, frete_cotacao::text AS frete_cotacao FROM pedidos WHERE id = ?"
+                + "rastreio, transportadora, frete_cotacao::text AS frete_cotacao, " + COLUNAS_DETALHES
+                + " FROM pedidos WHERE id = ?"
                 + (bloquear ? " FOR UPDATE" : "");
         return jdbc.query(sql, (rs, row) -> new Pedido((UUID) rs.getObject("id"),
                 (UUID) rs.getObject("comprador_id"), (UUID) rs.getObject("artesao_id"),
                 rs.getString("estado"), rs.getString("encerramento"), rs.getString("motivo"),
                 rs.getBigDecimal("frete"), rs.getBigDecimal("total"),
                 rs.getObject("criado_em", OffsetDateTime.class), rs.getString("rastreio"),
-                rs.getString("transportadora"), freteContratado(rs.getString("frete_cotacao"))), id).stream().findFirst();
+                rs.getString("transportadora"), freteContratado(rs.getString("frete_cotacao")), detalhes(rs)), id)
+                .stream().findFirst();
+    }
+
+    private DetalhesCompra detalhes(ResultSet rs) throws SQLException {
+        return new DetalhesCompra(rs.getString("observacao"), rs.getBoolean("presente"),
+                rs.getString("mensagem_presente"), rs.getBoolean("ocultar_valores"));
     }
 
     private FreteContratado freteContratado(String cotacao) {
@@ -116,11 +127,12 @@ public class PedidoJdbcRepository implements PedidoRepository, PedidoFinanceiroR
     @Override
     public List<PendenteArtesao> pendentesDoArtesao(UUID artesao) {
         return jdbc.query("SELECT p.id, p.criado_em, p.total + p.desconto_produtos + p.desconto_frete AS total, p.comprador_id, "
+                        + "p.observacao, p.presente, p.mensagem_presente, p.ocultar_valores, "
                         + "(SELECT i.slug FROM pedido_itens i WHERE i.pedido_id = p.id ORDER BY i.slug LIMIT 1) AS peca_slug "
                         + "FROM pedidos p WHERE p.artesao_id = ? AND p.estado = 'confirmado' ORDER BY p.criado_em DESC",
                 (rs, row) -> new PendenteArtesao((UUID) rs.getObject("id"), rs.getString("peca_slug"),
                         rs.getObject("criado_em", OffsetDateTime.class), rs.getBigDecimal("total"),
-                        (UUID) rs.getObject("comprador_id")), artesao);
+                        (UUID) rs.getObject("comprador_id"), detalhes(rs)), artesao);
     }
 
     @Override
@@ -139,11 +151,18 @@ public class PedidoJdbcRepository implements PedidoRepository, PedidoFinanceiroR
                     id, comprador, artesao, chave, fingerprint, json.writeValueAsString(endereco), frete.id(), frete.valor(),
                     total, meio, json.writeValueAsString(frete.cotacao()));
         } catch (JacksonException exception) {
-            throw new PedidoException(PedidoException.Tipo.REQUISICAO_INVALIDA, "Endereço inválido.");
+            throw new PedidoException(PedidoException.Tipo.REQUISICAO_INVALIDA, "Confira o endereço de entrega e tente novamente.");
         }
         for (var item : itens)
             jdbc.update("INSERT INTO pedido_itens(pedido_id, slug, quantidade, preco, disponibilidade) VALUES (?, ?, ?, ?, ?)",
                     id, item.slug(), item.quantidade(), item.preco(), item.disponibilidade());
+    }
+
+    @Override
+    public void registrarDetalhes(UUID id, DetalhesCompra detalhes) {
+        jdbc.update("UPDATE pedidos SET observacao = ?, presente = ?, mensagem_presente = ?, ocultar_valores = ? "
+                + "WHERE id = ?", detalhes.observacao(), detalhes.presente(), detalhes.mensagemPresente(),
+                detalhes.ocultarValores(), id);
     }
 
     @Override

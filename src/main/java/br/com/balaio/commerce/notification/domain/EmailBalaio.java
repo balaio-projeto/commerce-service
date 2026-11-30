@@ -17,6 +17,10 @@ public record EmailBalaio(String assunto, String resumo, String titulo, List<Str
     private static final String COR_BARRO_FUNDO = "#f5ece2";
     private static final String FONTE_CORPO = "'Open Sans', 'Segoe UI', Helvetica, Arial, sans-serif";
     private static final String FONTE_TITULO = "'Poiret One', 'Trebuchet MS', 'Segoe UI', Arial, sans-serif";
+    private static final String MOTIVO_ENVIO =
+            "Você recebeu este e-mail porque há uma atualização em um pedido da sua conta no Balaio.";
+    private static final String MENSAGEM_AUTOMATICA = "Esta é uma mensagem automática; não é preciso respondê-la.";
+    private static final String ROTA_AJUDA = "/help";
 
     public EmailBalaio {
         paragrafos = paragrafos == null ? List.of() : List.copyOf(paragrafos);
@@ -81,12 +85,18 @@ public record EmailBalaio(String assunto, String resumo, String titulo, List<Str
             html.append("<p style=\"margin:20px 0 0;font-family:").append(FONTE_CORPO).append(";font-size:13px;line-height:20px;color:")
                     .append(COR_TINTA_SUAVE).append(";\">").append(escapar(nota)).append("</p>");
         }
+        html.append("<p style=\"margin:24px 0 0;font-family:").append(FONTE_CORPO)
+                .append(";font-size:15px;line-height:24px;color:").append(COR_TINTA).append(";\">")
+                .append("Atenciosamente,<br><strong>Equipe Balaio</strong></p>");
         html.append("</td></tr>");
 
         html.append("<tr><td style=\"background:#ffffff;border:1px solid ").append(COR_LINHA)
                 .append(";border-top:0;border-radius:0 0 16px 16px;padding:18px 28px;\"><p style=\"margin:0;font-family:")
                 .append(FONTE_CORPO).append(";font-size:12px;line-height:18px;color:").append(COR_TINTA_SUAVE).append(";\">")
-                .append("Esta mensagem é automática; não responda a este endereço.<br>")
+                .append(escapar(MOTIVO_ENVIO)).append("<br>")
+                .append(escapar(MENSAGEM_AUTOMATICA)).append(" Dúvidas? Acesse a <a href=\"").append(escapar(base))
+                .append(ROTA_AJUDA).append("\" style=\"color:").append(COR_ACAO)
+                .append(";text-decoration:underline;\">Central de ajuda</a>.<br>")
                 .append("<a href=\"").append(escapar(base)).append("\" style=\"color:").append(COR_ACAO)
                 .append(";text-decoration:none;font-weight:600;\">Balaio</a> · Artesanato de Pernambuco</p></td></tr>");
 
@@ -102,7 +112,11 @@ public record EmailBalaio(String assunto, String resumo, String titulo, List<Str
         if (!detalhes.isEmpty()) texto.append('\n');
         if (acaoTexto != null && acaoLink != null) texto.append(acaoTexto).append(": ").append(link(base, acaoLink)).append("\n\n");
         if (nota != null && !nota.isBlank()) texto.append(nota).append("\n\n");
-        return texto.append("Esta mensagem é automática; não responda a este endereço.\nBalaio · Artesanato de Pernambuco\n")
+        return texto.append("Atenciosamente,\nEquipe Balaio\n\n")
+                .append("---\n")
+                .append(MOTIVO_ENVIO).append('\n')
+                .append(MENSAGEM_AUTOMATICA).append(" Dúvidas? Acesse a Central de ajuda: ").append(base).append(ROTA_AJUDA).append('\n')
+                .append("Balaio · Artesanato de Pernambuco\n")
                 .toString();
     }
 

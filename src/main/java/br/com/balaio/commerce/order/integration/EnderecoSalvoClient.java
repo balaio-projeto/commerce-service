@@ -33,14 +33,14 @@ public class EnderecoSalvoClient implements EnderecoSalvo {
                     .headers(headers -> headers.setBearerAuth(token))
                     .retrieve().body(Map.class);
             if (resposta == null || !(resposta.get("dados") instanceof Map<?, ?> dados))
-                throw new PedidoException(PedidoException.Tipo.PERFIL_INDISPONIVEL, "Resposta inválida do profile-service.");
+                throw new PedidoException(PedidoException.Tipo.PERFIL_INDISPONIVEL, "Não foi possível consultar seu endereço de entrega agora. Tente novamente em alguns instantes.");
             String rua = texto(dados.get("rua"));
             String cep = texto(dados.get("cep"));
             String bairroCompleto = texto(dados.get("bairro"));
             String[] partes = Arrays.stream(bairroCompleto.split(",")).map(String::trim).toArray(String[]::new);
             if (partes.length < 2)
                 throw new PedidoException(PedidoException.Tipo.ENDERECO_INCOMPLETO,
-                        "Complete cidade e estado no endereço salvo antes do checkout.");
+                        "Complete a cidade e o estado do endereço de entrega antes de finalizar a compra.");
             String estado = partes[partes.length - 1].toUpperCase();
             String cidade = partes[partes.length - 2];
             String bairro = String.join(", ", Arrays.copyOf(partes, partes.length - 2));
@@ -51,17 +51,17 @@ public class EnderecoSalvoClient implements EnderecoSalvo {
             return Map.of("cep", cep, "endereco", bairro.isBlank() ? logradouro : logradouro + ", " + bairro,
                     "cidade", cidade, "estado", estado);
         } catch (HttpClientErrorException.NotFound erro) {
-            throw new PedidoException(PedidoException.Tipo.ENDERECO_NAO_ENCONTRADO, "Endereço salvo não encontrado.");
+            throw new PedidoException(PedidoException.Tipo.ENDERECO_NAO_ENCONTRADO, "Não encontramos o endereço de entrega escolhido. Selecione outro ou cadastre um novo.");
         } catch (HttpClientErrorException.Forbidden erro) {
-            throw new PedidoException(PedidoException.Tipo.SEM_PERMISSAO, "Endereço salvo indisponível para esta conta.");
+            throw new PedidoException(PedidoException.Tipo.SEM_PERMISSAO, "Este endereço de entrega não está disponível para sua conta. Selecione outro endereço.");
         } catch (RestClientException erro) {
-            throw new PedidoException(PedidoException.Tipo.PERFIL_INDISPONIVEL, "Não foi possível consultar o endereço salvo.");
+            throw new PedidoException(PedidoException.Tipo.PERFIL_INDISPONIVEL, "Não foi possível consultar seu endereço de entrega agora. Tente novamente em alguns instantes.");
         }
     }
 
     private String texto(Object valor) {
         if (!(valor instanceof String texto) || texto.isBlank())
-            throw new PedidoException(PedidoException.Tipo.ENDERECO_INCOMPLETO, "Endereço salvo incompleto.");
+            throw new PedidoException(PedidoException.Tipo.ENDERECO_INCOMPLETO, "Seu endereço de entrega está incompleto. Complete os dados antes de finalizar a compra.");
         return texto.trim();
     }
 

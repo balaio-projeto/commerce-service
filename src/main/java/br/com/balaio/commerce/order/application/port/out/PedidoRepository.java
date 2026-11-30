@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.com.balaio.commerce.order.domain.DetalhesCompra;
 import br.com.balaio.commerce.order.domain.ItemPedido;
 import br.com.balaio.commerce.order.domain.Pedido;
 
@@ -24,6 +25,8 @@ public interface PedidoRepository {
     Optional<CheckoutExistente> buscarCheckoutSobLock(UUID comprador, String chave);
     void criarCheckout(UUID id, UUID comprador, UUID artesao, String chave, String fingerprint,
             Map<String, String> endereco, FreteDoCheckout frete, BigDecimal total, String meio, List<ItemPedido> itens);
+
+    void registrarDetalhes(UUID id, DetalhesCompra detalhes);
 
     void registrarDesconto(UUID id, UUID cupomId, String cupomCodigo, Map<String, Object> snapshot,
             BigDecimal descontoProdutos, BigDecimal descontoFrete);
@@ -54,7 +57,12 @@ public interface PedidoRepository {
     void concluirEncerramento(UUID id, String destino);
 
     record EtapaRegistrada(String estado, String titulo, String detalhe, String nota, OffsetDateTime criadaEm) { }
-    record PendenteArtesao(UUID id, String pecaSlug, OffsetDateTime quando, BigDecimal valor, UUID compradorId) { }
+    record PendenteArtesao(UUID id, String pecaSlug, OffsetDateTime quando, BigDecimal valor, UUID compradorId,
+            DetalhesCompra detalhes) {
+        public PendenteArtesao(UUID id, String pecaSlug, OffsetDateTime quando, BigDecimal valor, UUID compradorId) {
+            this(id, pecaSlug, quando, valor, compradorId, DetalhesCompra.NENHUM);
+        }
+    }
     record CheckoutExistente(UUID id, String fingerprint) { }
     record FreteDoCheckout(String id, BigDecimal valor, Map<String, Object> cotacao) { }
     record DecisaoRegistrada(UUID pedidoId, String decisao) { }

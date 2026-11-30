@@ -148,6 +148,6 @@ public class MelhorEnvioClient implements ProvedorFrete {
     }
 
     private FreteException indisponivel() {
-        return new FreteException(FreteException.Tipo.COTACAO_INDISPONIVEL, "Não foi possível cotar o frete agora; tente novamente.");
+        return new FreteException(FreteException.Tipo.COTACAO_INDISPONIVEL, "Não foi possível calcular o frete agora. Tente novamente em alguns instantes.");
     }
 }
