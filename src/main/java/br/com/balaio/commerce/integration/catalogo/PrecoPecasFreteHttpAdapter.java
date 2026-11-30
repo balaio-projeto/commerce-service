@@ -21,9 +21,9 @@ public class PrecoPecasFreteHttpAdapter implements PrecoPecasFrete {
             return new PecaFrete(cotacao.preco(), cotacao.proprietarioId());
         } catch (HttpClientErrorException.NotFound | HttpClientErrorException.Conflict indisponivel) {
             throw new FreteException(FreteException.Tipo.PECA_INDISPONIVEL,
-                    "Uma das peças não está disponível para cotação.");
+                    "Uma das peças não está mais disponível. Remova-a da sacola para calcular o frete.");
         } catch (RestClientException | IllegalArgumentException | IllegalStateException falha) {
-            throw new FreteException(FreteException.Tipo.CATALOGO_INDISPONIVEL, "Catálogo indisponível; tente novamente.");
+            throw new FreteException(FreteException.Tipo.CATALOGO_INDISPONIVEL, "Não foi possível consultar as peças agora. Tente novamente em alguns instantes.");
         }
     }
 }

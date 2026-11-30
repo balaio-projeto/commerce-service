@@ -30,12 +30,15 @@ public class FingerprintCheckoutSha256 implements FingerprintCheckout {
             Object endereco = comando.enderecoId() == null
                     ? new FingerprintEnderecoManual(comando.itens(), comando.freteId(), comando.meio(), comando.endereco())
                     : new FingerprintEnderecoSalvo(comando.itens(), comando.freteId(), comando.meio(), comando.enderecoId());
-            Object identidade = comando.cupom() == null || comando.cupom().isBlank()
+            Object comCupom = comando.cupom() == null || comando.cupom().isBlank()
                     ? endereco : new FingerprintComCupom(endereco, comando.cupom().trim().toUpperCase(Locale.ROOT));
+            var detalhes = comando.detalhes();
+            Object identidade = detalhes.vazio() ? comCupom : new FingerprintComDetalhes(comCupom,
+                    detalhes.observacao(), detalhes.presente(), detalhes.mensagemPresente(), detalhes.ocultarValores());
             byte[] dados = json.writeValueAsBytes(identidade);
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(dados));
         } catch (JacksonException | NoSuchAlgorithmException exception) {
-            throw new PedidoException(PedidoException.Tipo.REQUISICAO_INVALIDA, "Checkout inválido.");
+            throw new PedidoException(PedidoException.Tipo.REQUISICAO_INVALIDA, "Não foi possível processar sua compra. Confira os dados e tente novamente.");
         }
     }
 
@@ -44,4 +47,6 @@ public class FingerprintCheckoutSha256 implements FingerprintCheckout {
             Map<String, String> endereco) { }
     private record FingerprintEnderecoSalvo(List<Item> itens, String freteId, String meio, UUID enderecoId) { }
     private record FingerprintComCupom(Object checkout, String cupom) { }
+    private record FingerprintComDetalhes(Object checkout, String observacao, boolean presente,
+            String mensagemPresente, boolean ocultarValores) { }
 }

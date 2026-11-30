@@ -109,17 +109,17 @@ public class ApiErrorHandler {
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MissingRequestHeaderException.class})
     public ResponseEntity<Map<String, Object>> entrada() {
-        return resposta(400, "REQUISICAO_INVALIDA", "Requisição inválida.");
+        return resposta(400, "REQUISICAO_INVALIDA", "Não foi possível processar os dados enviados. Confira as informações e tente novamente.");
     }
 
     @ExceptionHandler(RestClientException.class)
     public ResponseEntity<Map<String, Object>> integracao() {
-        return resposta(503, "CATALOGO_INDISPONIVEL", "Catálogo indisponível; tente novamente.");
+        return resposta(503, "CATALOGO_INDISPONIVEL", "Não foi possível consultar as peças agora. Tente novamente em alguns instantes.");
     }
 
     @ExceptionHandler(HttpClientErrorException.Conflict.class)
     public ResponseEntity<Map<String, Object>> indisponivel() {
-        return resposta(409, "PECA_INDISPONIVEL", "Peça indisponível.");
+        return resposta(409, "PECA_INDISPONIVEL", "Esta peça não está mais disponível. Escolha outra peça ou fale com o artesão.");
     }
 
     private ResponseEntity<Map<String, Object>> resposta(int status, String codigo, String mensagem) {

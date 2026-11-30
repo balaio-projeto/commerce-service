@@ -61,7 +61,7 @@ public class SacolaController {
     }
 
     private SacolaException invalida() {
-        return new SacolaException(SacolaException.Tipo.REQUISICAO_INVALIDA, "Sacola inválida.");
+        return new SacolaException(SacolaException.Tipo.REQUISICAO_INVALIDA, "Não foi possível atualizar sua sacola. Confira as peças e tente novamente.");
     }
 
     public record Item(String slug, int quantidade) { }

@@ -8,6 +8,7 @@ import br.com.balaio.commerce.checkout.application.port.in.CheckoutUseCase;
 import br.com.balaio.commerce.order.application.PedidoException;
 import br.com.balaio.commerce.order.application.port.in.CheckoutPedidoUseCase;
 import br.com.balaio.commerce.order.application.port.in.ComandosPedidoUseCase;
+import br.com.balaio.commerce.order.domain.DetalhesCompra;
 import br.com.balaio.commerce.order.domain.EstadoPedido;
 import br.com.balaio.commerce.shared.api.Envelope;
 import br.com.balaio.commerce.shared.security.PapelJwt;
@@ -40,11 +41,12 @@ public class PedidosController {
     }
     public record Item(String slug, Integer quantidade) { }
     public record Checkout(List<Item> itens, String freteId, String meio, Map<String, String> endereco, UUID enderecoId,
-            String cupom) {
+            String cupom, String observacao, Boolean ehPresente, String mensagemPresente, Boolean ocultarValores) {
         CheckoutPedidoUseCase.Checkout comando() {
             var itensCheckout = itens == null ? null : itens.stream()
                     .map(item -> item == null ? null : new CheckoutPedidoUseCase.Item(item.slug(), item.quantidade())).toList();
-            return new CheckoutPedidoUseCase.Checkout(itensCheckout, freteId, meio, endereco, enderecoId, cupom);
+            return new CheckoutPedidoUseCase.Checkout(itensCheckout, freteId, meio, endereco, enderecoId, cupom,
+                    DetalhesCompra.normalizar(observacao, ehPresente, mensagemPresente, ocultarValores));
         }
     }
 
@@ -85,7 +87,7 @@ public class PedidosController {
     public Envelope estado(@PathVariable UUID id, @RequestBody Estado comando, @AuthenticationPrincipal Jwt jwt) {
         UUID artesao = PapelJwt.exigir(jwt, "artesao");
         if (comando == null)
-            throw new PedidoException(PedidoException.Tipo.REQUISICAO_INVALIDA, "Estado inválido.");
+            throw new PedidoException(PedidoException.Tipo.REQUISICAO_INVALIDA, "Escolha uma etapa válida para o pedido.");
         return new Envelope(PedidoResponse.de(comandos.avancar(id, artesao, comando.estado(), comando.rastreio(),
                 comando.transportadora())), null);
     }

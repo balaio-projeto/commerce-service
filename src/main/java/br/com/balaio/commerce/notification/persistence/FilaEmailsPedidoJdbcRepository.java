@@ -63,9 +63,11 @@ public class FilaEmailsPedidoJdbcRepository implements FilaEmailsPedido {
 
     @Override
     public DadosPedido dadosPedido(UUID pedido) {
-        return jdbc.queryForObject("SELECT comprador_id, artesao_id, total, rastreio, transportadora, motivo FROM pedidos WHERE id = ?",
+        return jdbc.queryForObject("SELECT comprador_id, artesao_id, total, rastreio, transportadora, motivo, "
+                + "observacao, presente, mensagem_presente, ocultar_valores FROM pedidos WHERE id = ?",
                 (rs, row) -> new DadosPedido((UUID) rs.getObject("comprador_id"), (UUID) rs.getObject("artesao_id"),
                         rs.getBigDecimal("total"), rs.getString("rastreio"), rs.getString("transportadora"),
-                        rs.getString("motivo")), pedido);
+                        rs.getString("motivo"), rs.getString("observacao"), rs.getBoolean("presente"),
+                        rs.getString("mensagem_presente"), rs.getBoolean("ocultar_valores")), pedido);
     }
 }

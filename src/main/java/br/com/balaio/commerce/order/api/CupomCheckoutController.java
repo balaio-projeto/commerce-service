@@ -29,7 +29,7 @@ public class CupomCheckoutController {
     public Envelope simular(@RequestBody Simulacao corpo, @AuthenticationPrincipal Jwt jwt) {
         var comprador = PapelJwt.exigirQuemCompra(jwt);
         if (corpo == null || corpo.itens() == null)
-            throw new PedidoException(PedidoException.Tipo.REQUISICAO_INVALIDA, "Informe os itens do checkout.");
+            throw new PedidoException(PedidoException.Tipo.REQUISICAO_INVALIDA, "Informe as peças da compra para aplicar o cupom.");
         var itens = corpo.itens().stream()
                 .map(item -> item == null ? null : new CheckoutPedidoUseCase.Item(item.slug(), item.quantidade())).toList();
         return new Envelope(checkout.simularCupom(itens, corpo.cupom(), comprador, corpo.frete()).orElse(null), null);

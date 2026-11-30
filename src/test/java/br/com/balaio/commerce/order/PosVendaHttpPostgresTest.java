@@ -228,13 +228,13 @@ class PosVendaHttpPostgresTest {
         var doPedido = enviados.getAllValues();
         assertThat(doPedido).anySatisfy(mensagem -> {
             assertThat(destinatarios(mensagem)).containsExactly(comprador + "@teste.local");
-            assertThat(mensagem.getSubject()).startsWith("Balaio · Pedido enviado");
+            assertThat(mensagem.getSubject()).startsWith("Balaio · Pedido #").endsWith(" enviado");
             assertThat(parte(mensagem, "text/plain")).contains("ME123456789BR", "Correios", "http://localhost:4321/orders/" + id);
             assertThat(parte(mensagem, "text/html")).contains("ME123456789BR", "Seu pedido foi enviado", "balaio-logo.png");
         });
         assertThat(doPedido).anySatisfy(mensagem -> {
             assertThat(destinatarios(mensagem)).containsExactly(artesao + "@teste.local");
-            assertThat(mensagem.getSubject()).startsWith("Balaio · Novo pedido pago");
+            assertThat(mensagem.getSubject()).startsWith("Balaio · Novo pedido #").endsWith(" para o seu ateliê");
         });
         verify(notificacoes, atLeastOnce()).registrar(eq(comprador), eq("enviado"), eq("Pedido enviado"), contains("ME123456789BR"),
                 eq("/orders/" + id), eq("pedido:" + id + ":enviado:comprador"));

@@ -5,6 +5,8 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import br.com.balaio.commerce.order.domain.DetalhesCompra;
+
 public interface ConsultarPedidosUseCase {
     Detalhe consultar(UUID id, UUID comprador);
     Resumo consultarArtesao(UUID id, UUID artesao);
@@ -17,12 +19,24 @@ public interface ConsultarPedidosUseCase {
     record Detalhe(Resumo pedido, Object endereco) { }
     record Resumo(UUID id, UUID compradorId, UUID artesaoId, String pecaSlug, OffsetDateTime criadoEm,
             String estado, BigDecimal total, String motivoEncerramento, boolean historicoInferido,
-            List<Etapa> etapas, List<ItemResumo> itens, Entrega entrega, DescontoResumo desconto) {
+            List<Etapa> etapas, List<ItemResumo> itens, Entrega entrega, DescontoResumo desconto,
+            DetalhesCompra detalhes) {
+        public Resumo {
+            detalhes = detalhes == null ? DetalhesCompra.NENHUM : detalhes;
+        }
+
+        public Resumo(UUID id, UUID compradorId, UUID artesaoId, String pecaSlug, OffsetDateTime criadoEm,
+                String estado, BigDecimal total, String motivoEncerramento, boolean historicoInferido,
+                List<Etapa> etapas, List<ItemResumo> itens, Entrega entrega, DescontoResumo desconto) {
+            this(id, compradorId, artesaoId, pecaSlug, criadoEm, estado, total, motivoEncerramento, historicoInferido,
+                    etapas, itens, entrega, desconto, null);
+        }
+
         public Resumo(UUID id, UUID compradorId, UUID artesaoId, String pecaSlug, OffsetDateTime criadoEm,
                 String estado, BigDecimal total, String motivoEncerramento, boolean historicoInferido,
                 List<Etapa> etapas, List<ItemResumo> itens, Entrega entrega) {
             this(id, compradorId, artesaoId, pecaSlug, criadoEm, estado, total, motivoEncerramento, historicoInferido,
-                    etapas, itens, entrega, null);
+                    etapas, itens, entrega, null, null);
         }
     }
     record DescontoResumo(String cupomCodigo, String descricao, boolean automatico, BigDecimal produtos,
@@ -37,5 +51,14 @@ public interface ConsultarPedidosUseCase {
             boolean concluida, boolean atual, boolean inferida) { }
     record ItemResumo(String slug, int quantidade, BigDecimal preco) { }
     record Participantes(UUID compradorId, UUID artesaoId) { }
-    record Pendente(UUID id, String pecaSlug, OffsetDateTime criadoEm, BigDecimal valor, UUID compradorId) { }
+    record Pendente(UUID id, String pecaSlug, OffsetDateTime criadoEm, BigDecimal valor, UUID compradorId,
+            DetalhesCompra detalhes) {
+        public Pendente {
+            detalhes = detalhes == null ? DetalhesCompra.NENHUM : detalhes;
+        }
+
+        public Pendente(UUID id, String pecaSlug, OffsetDateTime criadoEm, BigDecimal valor, UUID compradorId) {
+            this(id, pecaSlug, criadoEm, valor, compradorId, null);
+        }
+    }
 }

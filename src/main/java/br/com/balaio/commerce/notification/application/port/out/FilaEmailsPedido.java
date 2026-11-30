@@ -16,5 +16,10 @@ public interface FilaEmailsPedido {
     DadosPedido dadosPedido(UUID pedido);
 
     record DadosPedido(UUID comprador, UUID artesao, BigDecimal total, String rastreio, String transportadora,
-            String motivo) { }
+            String motivo, String observacao, boolean presente, String mensagemPresente, boolean ocultarValores) {
+        public DadosPedido(UUID comprador, UUID artesao, BigDecimal total, String rastreio, String transportadora,
+                String motivo) {
+            this(comprador, artesao, total, rastreio, transportadora, motivo, null, false, null, false);
+        }
+    }
 }

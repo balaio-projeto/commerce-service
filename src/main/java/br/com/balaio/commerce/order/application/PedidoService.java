@@ -7,6 +7,7 @@ import br.com.balaio.commerce.order.application.port.in.ProcessarPedidosPendente
 import br.com.balaio.commerce.order.application.port.in.CheckoutPedidoUseCase;
 import br.com.balaio.commerce.order.application.port.out.FingerprintCheckout;
 import br.com.balaio.commerce.order.application.port.out.PedidoRepository;
+import br.com.balaio.commerce.order.domain.DetalhesCompra;
 import br.com.balaio.commerce.order.domain.EstadoPedido;
 import br.com.balaio.commerce.order.domain.ItemPedido;
 import br.com.balaio.commerce.order.domain.Pedido;
@@ -63,6 +64,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
     public UUID checkout(Checkout comando, UUID comprador, String chave) {
         validarChave(comprador, chave);
         if (comando == null) throw comandoInvalido();
+        validarDetalhes(comando.detalhes());
         String fingerprint = fingerprints.calcular(comando);
         UUID existente = transacoes.execute(status -> buscarCheckoutExistente(comprador, chave, fingerprint));
         if (existente != null) return existente;
@@ -91,11 +93,13 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
             String tokenComprador) {
         validarChave(comprador, chave);
         if (comando == null || comando.enderecoId() == null) throw comandoInvalido();
+        validarDetalhes(comando.detalhes());
         String fingerprint = fingerprints.calcular(comando);
         UUID existente = transacoes.execute(status -> buscarCheckoutExistente(comprador, chave, fingerprint));
         if (existente != null) return existente;
         Checkout resolvido = new Checkout(comando.itens(), comando.freteId(), comando.meio(),
-                enderecos.consultar(comando.enderecoId(), tokenComprador), comando.enderecoId(), comando.cupom());
+                enderecos.consultar(comando.enderecoId(), tokenComprador), comando.enderecoId(), comando.cupom(),
+                comando.detalhes());
         validarComando(resolvido);
         ItensCotados cotacao = cotarItens(resolvido.itens(), comprador);
         return persistir(resolvido, comprador, chave, fingerprint, cotacao, escolherFrete(resolvido, cotacao));
@@ -103,7 +107,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
 
     private void validarChave(UUID comprador, String chave) {
         if (!RegrasCheckout.chaveValida(comprador, chave))
-            throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "Informe a chave idempotente do checkout.");
+            throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "Não foi possível identificar esta compra. Atualize a página e tente novamente.");
     }
 
     private void validarComando(Checkout comando) {
@@ -112,8 +116,17 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
             throw comandoInvalido();
     }
 
+    private void validarDetalhes(DetalhesCompra detalhes) {
+        if (!detalhes.observacaoValida())
+            throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "A observação para o artesão deve ter até "
+                    + DetalhesCompra.LIMITE_OBSERVACAO + " caracteres.");
+        if (!detalhes.presenteValido())
+            throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "A mensagem do cartão deve ter até "
+                    + DetalhesCompra.LIMITE_MENSAGEM_PRESENTE + " caracteres.");
+    }
+
     private PedidoException comandoInvalido() {
-        return new PedidoException(Tipo.REQUISICAO_INVALIDA, "Confira os itens, endereço, frete e pagamento.");
+        return new PedidoException(Tipo.REQUISICAO_INVALIDA, "Confira as peças, o endereço, o frete e a forma de pagamento e tente novamente.");
     }
 
     private ItensCotados cotarItens(List<Item> itens, UUID comprador) {
@@ -136,12 +149,12 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
 
     private void validarItem(Item item, Set<String> slugsJaVistos) {
         if (item == null || !RegrasCheckout.itemValido(item.slug(), item.quantidade()) || !slugsJaVistos.add(item.slug()))
-            throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "Item inválido ou duplicado.");
+            throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "Há uma peça repetida ou inválida na lista. Revise sua sacola e tente novamente.");
     }
 
     private void validarCotacao(CatalogoPedidos.Cotacao cotacao, UUID artesaoDoPedido, int quantidade) {
         if (!RegrasCheckout.cotacaoCompativel(cotacao.proprietarioId(), artesaoDoPedido, cotacao.disponibilidade(), quantidade))
-            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Finalize separadamente as peças de cada ateliê.");
+            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Finalize a compra separadamente para as peças de cada ateliê.");
     }
 
     private FreteDoCheckout escolherFrete(Checkout comando, ItensCotados cotacao) {
@@ -163,6 +176,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
                     aplicado.descontoProdutos(), aplicado.descontoFrete())).orElse(TotaisPedido.Descontos.NENHUM);
             repositorio.criarCheckout(id, comprador, cotacao.artesao(), chave, fingerprint, comando.endereco(),
                     frete, TotaisPedido.total(cotacao.total(), frete.valor(), descontos), comando.meio(), cotacao.itens());
+            if (!comando.detalhes().vazio()) repositorio.registrarDetalhes(id, comando.detalhes());
             cupom.filter(aplicado -> !descontos.vazio()).ifPresent(aplicado -> {
                 repositorio.registrarDesconto(id, aplicado.id(), aplicado.codigo(), aplicado.snapshot(),
                         descontos.produtos(), descontos.frete());
@@ -175,7 +189,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
     private UUID buscarCheckoutExistente(UUID comprador, String chave, String fingerprint) {
         return repositorio.buscarCheckoutSobLock(comprador, chave).map(existente -> {
             if (!existente.fingerprint().equals(fingerprint))
-                throw new PedidoException(Tipo.CHECKOUT_CONFLITANTE, "Chave já usada para outra compra.");
+                throw new PedidoException(Tipo.CHECKOUT_CONFLITANTE, "Esta compra já foi enviada com outros dados. Atualize a página e confira sua sacola.");
             return existente.id();
         }).orElse(null);
     }
@@ -184,7 +198,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
     @Transactional(readOnly = true)
     public Detalhe consultar(UUID id, UUID comprador) {
         var pedido = obter(id, false);
-        if (!pedido.comprador().equals(comprador)) throw new PedidoException(Tipo.PEDIDO_NAO_ENCONTRADO, "Pedido não encontrado.");
+        if (!pedido.comprador().equals(comprador)) throw new PedidoException(Tipo.PEDIDO_NAO_ENCONTRADO, "Não encontramos este pedido. Confira a lista dos seus pedidos.");
         return new Detalhe(resumo(pedido), repositorio.endereco(id));
     }
 
@@ -192,7 +206,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
     @Transactional(readOnly = true)
     public Resumo consultarArtesao(UUID id, UUID artesao) {
         var pedido = obter(id, false);
-        if (!pedido.artesao().equals(artesao)) throw new PedidoException(Tipo.SEM_PERMISSAO, "Este pedido pertence a outro ateliê.");
+        if (!pedido.artesao().equals(artesao)) throw new PedidoException(Tipo.SEM_PERMISSAO, "Este pedido não pertence ao seu ateliê.");
         return resumo(pedido);
     }
 
@@ -226,7 +240,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
     public List<Pendente> listarPendentesArtesao(UUID artesao) {
         return repositorio.pendentesDoArtesao(artesao).stream()
                 .map(pendente -> new Pendente(pendente.id(), pendente.pecaSlug(), pendente.quando(),
-                        pendente.valor(), pendente.compradorId())).toList();
+                        pendente.valor(), pendente.compradorId(), pendente.detalhes())).toList();
     }
 
     @Override
@@ -234,24 +248,24 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
     public Resumo encerrar(UUID id, UUID ator, String tipo, String motivo) {
         var pedido = obter(id, true);
         if ("recusado".equals(tipo)) {
-            if (!pedido.artesao().equals(ator)) throw new PedidoException(Tipo.SEM_PERMISSAO, "Este pedido pertence a outro ateliê.");
+            if (!pedido.artesao().equals(ator)) throw new PedidoException(Tipo.SEM_PERMISSAO, "Este pedido não pertence ao seu ateliê.");
             if (vazio(motivo) || motivo.trim().length() < 5)
                 throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "Informe o motivo da recusa.");
             motivo = motivo.trim();
         } else if (!pedido.comprador().equals(ator)) {
-            throw new PedidoException(Tipo.PEDIDO_NAO_ENCONTRADO, "Pedido não encontrado.");
+            throw new PedidoException(Tipo.PEDIDO_NAO_ENCONTRADO, "Não encontramos este pedido. Confira a lista dos seus pedidos.");
         }
         if (pedido.encerramento() != null) {
             if (pedido.encerramento().equals(tipo) && ("cancelado".equals(tipo) || pedido.motivo().equals(motivo)))
                 return resumo(pedido);
-            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Outro encerramento já foi iniciado.");
+            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "O cancelamento deste pedido já está em andamento.");
         }
         if (EstadoPedido.producaoIniciada(pedido.estado()) && "cancelado".equals(tipo))
-            throw new PedidoException(Tipo.MEDIACAO_NECESSARIA, "A produção já começou. Solicite a mediação da plataforma.");
+            throw new PedidoException(Tipo.MEDIACAO_NECESSARIA, "A produção deste pedido já começou. Para cancelar, solicite uma Mediação na página do pedido.");
         if ("recusado".equals(tipo) && !EstadoPedido.permiteProducao(pedido.estado()))
-            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Só é possível recusar antes da produção.");
+            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Só é possível recusar o pedido antes de iniciar a produção.");
         if ("cancelado".equals(tipo) && !EstadoPedido.permiteCancelamento(pedido.estado()))
-            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Cancelamento comum não permitido neste estado.");
+            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Este pedido não pode mais ser cancelado diretamente. Se precisar de ajuda, solicite uma Mediação.");
         repositorio.iniciarEncerramento(id, EstadoPedido.iniciarEncerramento(pedido.estado()), tipo, motivo);
         return resumo(obter(id, false));
     }
@@ -260,9 +274,9 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
     @Transactional
     public Resumo producao(UUID id, UUID artesao) {
         var pedido = obter(id, true);
-        if (!pedido.artesao().equals(artesao)) throw new PedidoException(Tipo.SEM_PERMISSAO, "Este pedido pertence a outro ateliê.");
+        if (!pedido.artesao().equals(artesao)) throw new PedidoException(Tipo.SEM_PERMISSAO, "Este pedido não pertence ao seu ateliê.");
         if (!EstadoPedido.permiteProducao(pedido.estado()))
-            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Transição de pedido inválida.");
+            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Não é possível mover o pedido para esta etapa agora. Atualize a página e confira a situação atual.");
         repositorio.iniciarProducao(id);
         return resumo(obter(id, false));
     }
@@ -271,15 +285,15 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
     @Transactional
     public Resumo avancar(UUID id, UUID artesao, String destino, String rastreio, String transportadora) {
         String anteriorExigido = EstadoPedido.anteriorExigidoPara(destino);
-        if (anteriorExigido == null) throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "Estado inválido.");
+        if (anteriorExigido == null) throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "Escolha uma etapa válida para o pedido.");
         boolean envio = "enviado".equals(destino);
         var pedido = obter(id, true);
         boolean entregaCombinada = pedido.freteContratado() != null && pedido.freteContratado().entregaCombinada();
         String codigo = !envio ? null : entregaCombinada && vazio(rastreio) ? null : rastreioValido(rastreio);
         String empresa = envio ? transportadoraValida(transportadora) : null;
-        if (!pedido.artesao().equals(artesao)) throw new PedidoException(Tipo.SEM_PERMISSAO, "Este pedido pertence a outro ateliê.");
+        if (!pedido.artesao().equals(artesao)) throw new PedidoException(Tipo.SEM_PERMISSAO, "Este pedido não pertence ao seu ateliê.");
         if (pedido.encerramento() != null || !anteriorExigido.equals(pedido.estado()))
-            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Transição de pedido inválida.");
+            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Não é possível mover o pedido para esta etapa agora. Atualize a página e confira a situação atual.");
         if (envio) repositorio.registrarEnvio(id, codigo, empresa);
         else repositorio.avancarEstado(id, destino);
         return resumo(obter(id, false));
@@ -293,7 +307,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
     private String transportadoraValida(String transportadora) {
         String nome = RegrasEnvio.transportadoraNormalizada(transportadora);
         if (!RegrasEnvio.transportadoraValida(nome))
-            throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "Nome da transportadora muito longo.");
+            throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "O nome da transportadora está muito longo. Use uma versão mais curta.");
         return nome;
     }
 
@@ -301,18 +315,18 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
     @Transactional
     public Resumo mediacao(UUID id, UUID decisaoId, String decisao) {
         if (decisaoId == null || !List.of("cancelar_reembolsar", "negar", "manter_conversa").contains(decisao))
-            throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "Decisão de mediação inválida.");
+            throw new PedidoException(Tipo.REQUISICAO_INVALIDA, "Escolha uma decisão válida para a Mediação.");
         repositorio.travarDecisao(decisaoId);
         var pedido = obter(id, true);
         var anterior = repositorio.buscarDecisao(decisaoId);
         if (anterior.isPresent()) {
             if (anterior.get().pedidoId().equals(id) && anterior.get().decisao().equals(decisao)) return resumo(pedido);
-            throw new PedidoException(Tipo.MEDIACAO_CONFLITANTE, "Decisão já vinculada a outra operação.");
+            throw new PedidoException(Tipo.MEDIACAO_CONFLITANTE, "Esta decisão já foi registrada em outra Mediação. Atualize a página e tente novamente.");
         }
         if (repositorio.recebeuDecisao(id))
-            throw new PedidoException(Tipo.MEDIACAO_CONFLITANTE, "Este pedido já recebeu uma decisão de mediação.");
+            throw new PedidoException(Tipo.MEDIACAO_CONFLITANTE, "Este pedido já recebeu uma decisão de Mediação.");
         if (pedido.encerramento() != null || !EstadoPedido.permiteMediacao(pedido.estado()))
-            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Pedido já encerrado.");
+            throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Este pedido já foi encerrado.");
         repositorio.registrarDecisao(decisaoId, id, decisao);
         if ("cancelar_reembolsar".equals(decisao)) repositorio.iniciarReembolsoPorMediacao(id);
         return resumo(obter(id, false));
@@ -356,9 +370,9 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
             if ("unica".equals(item.disponibilidade())) {
                 var reserva = catalogo.reservar(pedido.id(), item.slug());
                 if (!"RESERVADA".equals(reserva.estado()) && !"CONSUMIDA".equals(reserva.estado()))
-                    throw new PedidoException(Tipo.RESERVA_CONFLITANTE, "Reserva não está ativa.");
+                    throw new PedidoException(Tipo.RESERVA_CONFLITANTE, "A reserva desta peça expirou. Volte à sacola e tente novamente.");
                 if (!pedido.artesao().equals(reserva.proprietarioId()))
-                    throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Peça pertence a outro ateliê.");
+                    throw new PedidoException(Tipo.PEDIDO_CONFLITANTE, "Esta peça é de outro ateliê. Finalize a compra separadamente para as peças de cada ateliê.");
                 preco = reserva.preco();
                 repositorio.registrarReserva(pedido.id(), item.slug(), reserva.id(), preco);
             }
@@ -380,7 +394,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
         for (var item : repositorio.itens(pedido.id())) {
             if (item.reservaId() != null && !"CONSUMIDA".equals(item.reservaEstado())) {
                 String estado = catalogo.confirmar(pedido.id(), item.reservaId());
-                if (!"CONSUMIDA".equals(estado)) throw new PedidoException(Tipo.RESERVA_CONFLITANTE, "Reserva não confirmada.");
+                if (!"CONSUMIDA".equals(estado)) throw new PedidoException(Tipo.RESERVA_CONFLITANTE, "Não foi possível confirmar a reserva das peças. Tente novamente em alguns instantes.");
                 repositorio.registrarEstadoReserva(pedido.id(), item.slug(), "CONSUMIDA");
             }
         }
@@ -399,7 +413,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
                     repositorio.registrarReservaRecuperada(pedido.id(), item.slug(), reservaId, recuperada.estado());
                     if (List.of("LIBERADA", "EXPIRADA").contains(recuperada.estado())) continue;
                     if (!List.of("RESERVADA", "CONSUMIDA").contains(recuperada.estado()))
-                        throw new PedidoException(Tipo.RESERVA_CONFLITANTE, "Estado da reserva desconhecido.");
+                        throw new PedidoException(Tipo.RESERVA_CONFLITANTE, "Não foi possível confirmar a reserva das peças. Tente novamente em alguns instantes.");
                 } catch (ErroCatalogo conflito) {
                     if (conflito.falha() != Falha.RESERVA_AUSENTE) throw conflito;
                     repositorio.registrarEstadoReserva(pedido.id(), item.slug(), "SEM_RESERVA");
@@ -408,7 +422,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
             }
             String estado = catalogo.liberar(pedido.id(), reservaId);
             if (!List.of("LIBERADA", "EXPIRADA").contains(estado))
-                throw new PedidoException(Tipo.RESERVA_CONFLITANTE, "Liberação não confirmada.");
+                throw new PedidoException(Tipo.RESERVA_CONFLITANTE, "Não foi possível liberar a reserva das peças. Tente novamente em alguns instantes.");
             repositorio.registrarEstadoReserva(pedido.id(), item.slug(), estado);
         }
         repositorio.concluirEncerramento(pedido.id(), EstadoPedido.concluirEncerramento(pedido.encerramento()));
@@ -416,7 +430,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
 
     private Pedido obter(UUID id, boolean bloquear) {
         return (bloquear ? repositorio.buscarParaAtualizacao(id) : repositorio.buscar(id))
-                .orElseThrow(() -> new PedidoException(Tipo.PEDIDO_NAO_ENCONTRADO, "Pedido não encontrado."));
+                .orElseThrow(() -> new PedidoException(Tipo.PEDIDO_NAO_ENCONTRADO, "Não encontramos este pedido. Confira a lista dos seus pedidos."));
     }
 
     private Resumo resumo(Pedido pedido) {
@@ -439,7 +453,7 @@ public class PedidoService implements CheckoutPedidoUseCase, ConsultarPedidosUse
         return new Resumo(pedido.id(), pedido.comprador(), pedido.artesao(), itens.getFirst().slug(),
                 pedido.criadoEm(), pedido.estado(), pedido.total(), pedido.motivo(), historicoInferido, List.copyOf(etapas),
                 itens.stream().map(item -> new ItemResumo(item.slug(), item.quantidade(), item.preco())).toList(),
-                entrega(pedido), desconto(pedido));
+                entrega(pedido), desconto(pedido), pedido.detalhes());
     }
 
     private DescontoResumo desconto(Pedido pedido) {

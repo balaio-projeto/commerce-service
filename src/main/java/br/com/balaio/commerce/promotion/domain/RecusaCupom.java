@@ -1,11 +1,11 @@
 package br.com.balaio.commerce.promotion.domain;
 
 public enum RecusaCupom {
-    INVALIDO("CUPOM_INVALIDO", "Cupom inválido. Confira o código digitado."),
+    INVALIDO("CUPOM_INVALIDO", "Não encontramos este cupom. Confira o código digitado."),
     INATIVO("CUPOM_INATIVO", "Este cupom não está mais disponível."),
     AINDA_NAO_VALIDO("CUPOM_AINDA_NAO_VALIDO", "Este cupom ainda não começou a valer."),
     EXPIRADO("CUPOM_EXPIRADO", "Este cupom expirou."),
-    ESGOTADO("CUPOM_ESGOTADO", "Este cupom esgotou: todos os usos disponíveis já foram aproveitados."),
+    ESGOTADO("CUPOM_ESGOTADO", "Este cupom atingiu o limite de usos."),
     LIMITE_POR_COMPRADOR("CUPOM_LIMITE_COMPRADOR", "Você já usou este cupom o número máximo de vezes permitido."),
     PEDIDO_MINIMO("CUPOM_PEDIDO_MINIMO", "Este cupom vale para pedidos a partir de %s em peças."),
     SEM_DESCONTO("CUPOM_SEM_DESCONTO", "Este cupom é de frete grátis, mas a entrega escolhida já não tem custo."),

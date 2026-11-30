@@ -20,7 +20,7 @@ public final class PapelJwt {
 
     private static UUID exigirUmDe(Jwt jwt, Set<String> papeis) {
         if (jwt == null || !papeis.contains(String.valueOf(jwt.getClaimAsString("papel"))))
-            throw new AcessoNegado("Operação não permitida.");
+            throw new AcessoNegado("Sua conta não tem permissão para realizar esta ação.");
         return UUID.fromString(jwt.getSubject());
     }
 }

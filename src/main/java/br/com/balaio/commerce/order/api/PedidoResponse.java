@@ -22,7 +22,8 @@ public record PedidoResponse(UUID id, UUID compradorId, UUID artesaoId, String p
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean historicoInferido,
         List<EtapaResponse> etapas, List<ItemResponse> itens, BigDecimal frete, String rastreio,
         String transportadora, String linkRastreio, String freteOpcao, String freteProvedor, String previsaoEntrega,
-        @JsonInclude(JsonInclude.Include.NON_NULL) DescontoResponse desconto) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) DescontoResponse desconto,
+        String observacao, boolean ehPresente, String mensagemPresente, boolean ocultarValores) {
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String LINK_RASTREIO = "https://www.melhorrastreio.com.br/rastreio/";
     static final String NOME_PADRAO_COMPRADOR = "Comprador";
@@ -40,7 +41,9 @@ public record PedidoResponse(UUID id, UUID compradorId, UUID artesaoId, String p
                 resumo.etapas().stream().map(PedidoResponse::etapa).toList(),
                 resumo.itens().stream().map(ItemResponse::de).toList(),
                 entrega.frete(), entrega.rastreio(), entrega.transportadora(), linkRastreio(entrega.rastreio()),
-                entrega.freteOpcao(), entrega.freteProvedor(), entrega.previsaoEntrega(), DescontoResponse.de(resumo));
+                entrega.freteOpcao(), entrega.freteProvedor(), entrega.previsaoEntrega(), DescontoResponse.de(resumo),
+                resumo.detalhes().observacao(), resumo.detalhes().presente(), resumo.detalhes().mensagemPresente(),
+                resumo.detalhes().ocultarValores());
     }
 
     private static String linkRastreio(String rastreio) {

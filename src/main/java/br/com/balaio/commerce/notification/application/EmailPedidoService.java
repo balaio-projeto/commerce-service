@@ -128,7 +128,8 @@ public class EmailPedidoService implements EmailsPedidoUseCase {
         UUID conta = envio.paraComprador() ? pedido.comprador() : pedido.artesao();
         var contato = contatos.consultar(conta);
         var conteudo = ModeloEmailPedido.compor(envio, contato.nome(), new ModeloEmailPedido.Pedido(pedido.total(),
-                pedido.rastreio(), pedido.transportadora(), pedido.motivo()));
+                pedido.rastreio(), pedido.transportadora(), pedido.motivo(), pedido.observacao(), pedido.presente(),
+                pedido.mensagemPresente(), pedido.ocultarValores()));
         var aviso = conteudo.aviso();
         notificacoes.registrar(conta, envio.evento(), aviso.titulo(), aviso.mensagem(), aviso.link(),
                 "pedido:" + envio.pedido() + ":" + envio.evento() + ":" + envio.destinatario());

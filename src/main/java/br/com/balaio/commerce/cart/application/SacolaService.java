@@ -39,7 +39,7 @@ public class SacolaService implements SacolaUseCase {
             try {
                 var cotacao = catalogo.cotarParaSacola(item.slug());
                 if (!cotacaoValida(item, cotacao))
-                    throw new SacolaException(CATALOGO_INDISPONIVEL, "Cotação inválida do catálogo.");
+                    throw new SacolaException(CATALOGO_INDISPONIVEL, "Não foi possível confirmar os preços das peças agora. Tente novamente em alguns instantes.");
                 resultado.add(item.quantidadeDisponivel(cotacao.disponibilidade())
                         && !RegrasCheckout.pecaDoProprioAtelie(comprador, cotacao.proprietarioId())
                         ? new ItemRevalidado(item.slug(), item.quantidade(), cotacao.preco(),
@@ -49,7 +49,7 @@ public class SacolaService implements SacolaUseCase {
                 switch (erro.falha()) {
                     case PECA_INDISPONIVEL -> resultado.add(indisponivel(item));
                     case RESPOSTA_INVALIDA ->
-                        throw new SacolaException(CATALOGO_INDISPONIVEL, "Cotação inválida do catálogo.");
+                        throw new SacolaException(CATALOGO_INDISPONIVEL, "Não foi possível confirmar os preços das peças agora. Tente novamente em alguns instantes.");
                     case CATALOGO_INDISPONIVEL -> throw catalogoIndisponivel();
                 }
             }
@@ -62,20 +62,20 @@ public class SacolaService implements SacolaUseCase {
     @Override
     public List<ItemSacola> substituir(UUID comprador, List<ItemSacola> itens) {
         if (itens == null || itens.size() > 20)
-            throw new SacolaException(REQUISICAO_INVALIDA, "Sacola inválida.");
+            throw new SacolaException(REQUISICAO_INVALIDA, "Não foi possível atualizar sua sacola. Confira as peças e tente novamente.");
         var slugs = new HashSet<String>();
         for (var item : itens) {
             if (item == null || !item.valido() || !slugs.add(item.slug()))
-                throw new SacolaException(REQUISICAO_INVALIDA, "Item inválido ou duplicado.");
+                throw new SacolaException(REQUISICAO_INVALIDA, "Há uma peça repetida ou inválida na lista. Revise sua sacola e tente novamente.");
             try {
                 var cotacao = catalogo.cotarParaSacola(item.slug());
                 if (!cotacaoValida(item, cotacao) || !item.quantidadeDisponivel(cotacao.disponibilidade()))
-                    throw new SacolaException(PECA_INDISPONIVEL, "Peça indisponível ou quantidade inválida.");
+                    throw new SacolaException(PECA_INDISPONIVEL, "Esta peça não está disponível na quantidade escolhida. Ajuste a quantidade ou escolha outra peça.");
                 if (RegrasCheckout.pecaDoProprioAtelie(comprador, cotacao.proprietarioId()))
                     throw new SacolaException(PECA_DO_PROPRIO_ATELIE, RegrasCheckout.MENSAGEM_PECA_DO_PROPRIO_ATELIE);
             } catch (ErroCotacao erro) {
                 switch (erro.falha()) {
-                    case PECA_INDISPONIVEL -> throw new SacolaException(PECA_INDISPONIVEL, "Peça indisponível.");
+                    case PECA_INDISPONIVEL -> throw new SacolaException(PECA_INDISPONIVEL, "Esta peça não está mais disponível. Escolha outra peça ou fale com o artesão.");
                     case RESPOSTA_INVALIDA -> throw erro;
                     case CATALOGO_INDISPONIVEL -> throw catalogoIndisponivel();
                 }
@@ -94,6 +94,6 @@ public class SacolaService implements SacolaUseCase {
     }
 
     private SacolaException catalogoIndisponivel() {
-        return new SacolaException(CATALOGO_INDISPONIVEL, "Catálogo indisponível; tente novamente.");
+        return new SacolaException(CATALOGO_INDISPONIVEL, "Não foi possível consultar as peças agora. Tente novamente em alguns instantes.");
     }
 }
