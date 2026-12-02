@@ -36,3 +36,5 @@ build/
 !.env.example
 secrets/
 *.log
+
+!.env.example
